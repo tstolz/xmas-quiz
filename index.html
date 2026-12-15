@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PSF → Pupil Function Challenge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="snow" aria-hidden="true"></div>
+
+<div id="player-app" class="app">
+  <header class="app-header">
+    <div class="flakes" aria-hidden="true">❄ ❅ ❆</div>
+    <h1>PSF → Pupil <span>Challenge</span></h1>
+  </header>
+  <main class="player-main">
+
+    <section id="screen-nickname" class="screen card">
+      <h2>Join the Quiz</h2>
+      <p class="muted">Look at a PSF, draw the pupil function that caused it. 8 rounds — highest average match wins.</p>
+      <input id="nickname-input" type="text" maxlength="18" placeholder="Your nickname" autocomplete="off">
+      <button id="join-btn" class="btn btn-primary">Join Quiz</button>
+    </section>
+
+    <section id="screen-lobby" class="screen card hidden">
+      <h2>Welcome, <span id="lobby-nick"></span>!</h2>
+      <p class="muted">Waiting for Question 1 to start…</p>
+      <div class="pulse-dot"></div>
+    </section>
+
+    <section id="screen-draw" class="screen hidden">
+      <div class="draw-header">
+        <span id="draw-qnum" class="qnum"></span>
+        <h2 id="draw-qtitle"></h2>
+      </div>
+      <div class="thumb-row">
+        <canvas id="psf-thumb" width="120" height="120"></canvas>
+        <p class="hint">This PSF was produced by the aperture shown. Draw your guess of the pupil function inside the circle. White = open transmission, black = opaque block. The eraser resets to opaque black.</p>
+      </div>
+      <div class="canvas-stack">
+        <canvas id="guide-canvas" width="300" height="300"></canvas>
+        <canvas id="draw-canvas" width="300" height="300"></canvas>
+      </div>
+      <div class="toolbar">
+        <div class="tool-row">
+          <button class="swatch active" data-color="#ffffff" style="--c:#ffffff" title="White / open transmission"></button>
+          <button class="swatch" data-color="#000000" style="--c:#000000" title="Black / opaque block"></button>
+          <button id="eraser-btn" class="tool-btn" title="Eraser">Eraser</button>
+        </div>
+        <div class="tool-row">
+          <button class="size-btn" data-size="8">S</button>
+          <button class="size-btn active" data-size="18">M</button>
+          <button class="size-btn" data-size="32">L</button>
+        </div>
+        <div class="tool-row">
+          <button id="clear-btn" class="btn btn-ghost">Clear</button>
+          <button id="submit-btn" class="btn btn-primary">Submit Pupil</button>
+        </div>
+      </div>
+      <p id="submit-status" class="muted status-line hidden">
+        <span id="submit-status-text"></span>
+        <button id="edit-btn" class="link-btn">Edit</button>
+      </p>
+    </section>
+
+    <section id="screen-wait" class="screen card hidden">
+      <h2 id="wait-phase-label"></h2>
+      <div id="wait-solution-wrap" class="hidden">
+        <h3>True pupil solution</h3>
+        <canvas id="wait-solution" width="240" height="240"></canvas>
+      </div>
+      <h3>Your drawing</h3>
+      <img id="my-submission-img" class="submission-img" alt="Your drawing">
+      <p id="my-score" class="score-line"></p>
+    </section>
+
+    <section id="screen-final" class="screen card hidden">
+      <h2>Final result</h2>
+      <div class="final-grid">
+        <div class="final-cell big"><span class="label">Rank</span><span id="final-rank">—</span></div>
+        <div class="final-cell"><span class="label">Average</span><span id="final-avg">—</span></div>
+        <div class="final-cell"><span class="label">Best</span><span id="final-best">—</span></div>
+        <div class="final-cell"><span class="label">Worst</span><span id="final-worst">—</span></div>
+      </div>
+      <p class="muted final-note">Merry Christmas — and may your Fourier transforms be clean!</p>
+    </section>
+
+  </main>
+</div>
+
+<div id="host-app" class="app hidden">
+  <main id="host-main">
+
+    <section id="host-lobby" class="host-screen">
+      <h1 class="host-title">PSF → Pupil Function Challenge</h1>
+      <div class="lobby-layout">
+        <div class="qr-card">
+          <div id="qr-code"></div>
+          <p class="qr-caption">Scan to join!</p>
+        </div>
+        <div class="lobby-info">
+          <p class="host-sub">Grab your phone, open the link and pick a nickname:</p>
+          <p id="join-url" class="join-url"></p>
+          <div id="host-badges" class="badges"></div>
+          <button id="testmode-btn" class="btn btn-ghost">Testing Mode: OFF</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="host-question" class="host-screen hidden">
+      <div class="host-q-layout">
+        <div class="host-q-media"><canvas id="host-psf"></canvas></div>
+        <div class="host-q-text">
+          <p id="host-qnum" class="qnum"></p>
+          <h1 id="host-qtitle"></h1>
+          <p class="host-instructions">Draw the corresponding <strong>pupil function</strong> inside the circular aperture on your phone.</p>
+          <p id="host-sub-count" class="sub-count"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="host-gallery" class="host-screen hidden">
+      <h1 class="host-title">The gallery of guesses</h1>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+
+    <section id="host-reveal" class="host-screen hidden">
+      <div class="reveal-top">
+        <div class="reveal-canvases">
+          <figure class="reveal-fig">
+            <canvas id="host-psf2"></canvas>
+            <figcaption>PSF (measured)</figcaption>
+          </figure>
+          <figure class="reveal-fig">
+            <canvas id="host-solution"></canvas>
+            <figcaption>True pupil solution</figcaption>
+          </figure>
+        </div>
+        <div class="reveal-text">
+          <p id="host-reveal-qtitle" class="qnum"></p>
+          <p id="host-explanation" class="explanation"></p>
+        </div>
+      </div>
+      <div id="podium" class="podium"></div>
+    </section>
+
+    <section id="host-leaderboard" class="host-screen hidden">
+      <h1 class="host-title">Final Leaderboard</h1>
+      <div class="lb-row lb-head"><span>Rank</span><span>Nickname</span><span>Average</span><span>Best</span><span>Worst</span></div>
+      <div id="leaderboard-rows" class="lb-rows"></div>
+    </section>
+
+  </main>
+  <footer id="host-bar">
+    <span id="host-state-label" class="state-label"></span>
+    <span id="host-player-count" class="player-count"></span>
+    <button id="next-btn" class="btn btn-primary"></button>
+    <button id="reset-btn" class="btn btn-danger">Reset All Data</button>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
