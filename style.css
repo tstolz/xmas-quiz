@@ -266,12 +266,27 @@ h2 {
 }
 
 .swatch {
-  width: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 2px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.swatch::before {
+  content: "";
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--c);
-  border: 2px solid var(--line);
-  cursor: pointer;
+  border: 1px solid var(--line);
+  flex-shrink: 0;
 }
 
 .swatch.active {
@@ -675,6 +690,8 @@ body.host-mode #host-app {
   font-size: clamp(12px, 2vmin, 20px);
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  width: 100%;
+  max-width: 1200px;
 }
 
 .reveal-text {
@@ -745,7 +762,7 @@ body.host-mode #host-app {
 
 .lb-row {
   display: grid;
-  grid-template-columns: 8ch 1fr 12ch 22ch 12ch;
+  grid-template-columns: 8ch 1fr 10ch 20ch 20ch;
   align-items: center;
   gap: 1.5vmin;
   background: var(--panel);
@@ -777,6 +794,12 @@ body.host-mode #host-app {
 }
 
 .lb-best {
+  display: flex;
+  align-items: center;
+  gap: 1vmin;
+}
+
+.lb-worst {
   display: flex;
   align-items: center;
   gap: 1vmin;
@@ -829,7 +852,11 @@ body.host-mode #host-app {
   }
 
   .swatch,
-  .tool-btn,
+  .tool-btn {
+    height: 36px;
+    width: auto;
+  }
+
   .size-btn {
     width: 36px;
     height: 36px;
@@ -859,6 +886,6 @@ body.host-mode #host-app {
   }
 
   .lb-row {
-    grid-template-columns: 6ch 1fr 10ch 16ch 10ch;
+    grid-template-columns: 6ch 1fr 9ch 15ch 15ch;
   }
 }

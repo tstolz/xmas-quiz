@@ -37,7 +37,7 @@
       </div>
       <div class="thumb-row">
         <canvas id="psf-thumb" width="120" height="120"></canvas>
-        <p class="hint">This PSF was produced by the aperture shown. Draw your guess of the pupil function inside the circle. White = open transmission, black = opaque block. The eraser resets to opaque black.</p>
+        <p class="hint">This PSF was produced by the aperture shown. The circle starts fully <strong>transparent</strong> (white = light passes). Paint <strong>black</strong> to obscure light; switch to white to clear areas again. Only the inside of the circle is scored.</p>
       </div>
       <div class="canvas-stack">
         <canvas id="guide-canvas" width="300" height="300"></canvas>
@@ -45,9 +45,8 @@
       </div>
       <div class="toolbar">
         <div class="tool-row">
-          <button class="swatch active" data-color="#ffffff" style="--c:#ffffff" title="White / open transmission"></button>
-          <button class="swatch" data-color="#000000" style="--c:#000000" title="Black / opaque block"></button>
-          <button id="eraser-btn" class="tool-btn" title="Eraser">Eraser</button>
+          <button class="swatch active" data-color="#000000" style="--c:#000000" title="Obscured — blocks the light">Obscured</button>
+          <button class="swatch" data-color="#ffffff" style="--c:#ffffff" title="Transparent — lets the light through">Transparent</button>
         </div>
         <div class="tool-row">
           <button class="size-btn" data-size="8">S</button>
@@ -56,6 +55,7 @@
         </div>
         <div class="tool-row">
           <button id="clear-btn" class="btn btn-ghost">Clear</button>
+          <button id="invert-btn" class="btn btn-ghost" title="Swap black and white">Invert</button>
           <button id="submit-btn" class="btn btn-primary">Submit Pupil</button>
         </div>
       </div>

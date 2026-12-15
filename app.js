@@ -33,7 +33,7 @@ let gameState = { phase: "LOBBY", questionIndex: 0 };
 let playersData = {};
 let player = null;
 let mode = "player";
-let tool = { color: "#ffffff", size: 18, eraser: false };
+let tool = { color: "#000000", size: 18 };
 let lastDrawnQuestion = -1;
 let editing = false;
 let isDrawing = false;
@@ -99,20 +99,24 @@ function rankedPlayers() {
     .sort((a, b) => b.stats.avg - a.stats.avg || b.stats.bestScore - a.stats.bestScore);
 }
 
-function compositeForScoring(srcCanvas, size) {
+function compositeForScoring(srcCanvas, size, scale = 1, dx = 0, dy = 0) {
   const c = document.createElement("canvas");
   c.width = size;
   c.height = size;
   const ctx = c.getContext("2d");
   const r = APERTURE_RATIO * size;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, r, 0, Math.PI * 2);
-  ctx.clip();
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, size, size);
-  ctx.restore();
-  ctx.drawImage(srcCanvas, 0, 0, size, size);
+  if (scale !== 1 || dx !== 0 || dy !== 0) {
+    ctx.save();
+    ctx.translate(size / 2 + dx, size / 2 + dy);
+    ctx.scale(scale, scale);
+    ctx.translate(-size / 2, -size / 2);
+    ctx.drawImage(srcCanvas, 0, 0, size, size);
+    ctx.restore();
+  } else {
+    ctx.drawImage(srcCanvas, 0, 0, size, size);
+  }
   ctx.globalCompositeOperation = "destination-in";
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, r, 0, Math.PI * 2);
@@ -155,9 +159,7 @@ function sampleLuminance(canvas) {
   return out;
 }
 
-function calculatePupilSimilarity(playerCanvas, solutionCanvas) {
-  const a = sampleLuminance(blurCopy(playerCanvas, 64));
-  const b = sampleLuminance(blurCopy(solutionCanvas, 64));
+function similarityFromVectors(a, b) {
   const n = Math.min(a.length, b.length);
   if (!n) return 0;
   let diff = 0;
@@ -183,6 +185,29 @@ function calculatePupilSimilarity(playerCanvas, solutionCanvas) {
   const mae = Math.pow(Math.max(0, 1 - diff / (n * 255)), 2.0);
   const ncc = Math.pow(Math.max(0, cov / Math.sqrt(va * vb || 1)), 1.5);
   return Math.max(0, Math.min(100, Math.round(50 * mae + 50 * ncc)));
+}
+
+function calculatePupilSimilarity(playerCanvas, solutionCanvas) {
+  const b = sampleLuminance(blurCopy(solutionCanvas, 64));
+  return bestAlignmentScore(playerCanvas, b);
+}
+
+const ALIGN_SCALES = [0.85, 1.0, 1.15];
+const ALIGN_OFFSETS = [-4, -2, 0, 2, 4];
+
+function bestAlignmentScore(playerCanvas, solutionVec) {
+  let best = 0;
+  for (const s of ALIGN_SCALES) {
+    for (const dx of ALIGN_OFFSETS) {
+      for (const dy of ALIGN_OFFSETS) {
+        const comp = compositeForScoring(playerCanvas, 64, s, dx, dy);
+        const a = sampleLuminance(blurCopy(comp, 64));
+        const sc = similarityFromVectors(a, solutionVec);
+        if (sc > best) best = sc;
+      }
+    }
+  }
+  return best;
 }
 
 function encodeImage(canvas) {
@@ -220,6 +245,23 @@ function drawGuide() {
 
 function clearDrawing() {
   drawCtx.clearRect(0, 0, DRAW_SIZE, DRAW_SIZE);
+  drawCtx.beginPath();
+  drawCtx.arc(DRAW_SIZE / 2, DRAW_SIZE / 2, APERTURE_RATIO * DRAW_SIZE, 0, Math.PI * 2);
+  drawCtx.fillStyle = "#ffffff";
+  drawCtx.fill();
+}
+
+function invertDrawing() {
+  const img = drawCtx.getImageData(0, 0, DRAW_SIZE, DRAW_SIZE);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] > 0) {
+      d[i] = 255 - d[i];
+      d[i + 1] = 255 - d[i + 1];
+      d[i + 2] = 255 - d[i + 2];
+    }
+  }
+  drawCtx.putImageData(img, 0, 0);
 }
 
 function canvasPos(e) {
@@ -264,7 +306,9 @@ function endStroke() {
 
 function strokeTo(x0, y0, x1, y1) {
   drawCtx.save();
-  if (tool.eraser) drawCtx.globalCompositeOperation = "destination-out";
+  drawCtx.beginPath();
+  drawCtx.arc(DRAW_SIZE / 2, DRAW_SIZE / 2, APERTURE_RATIO * DRAW_SIZE, 0, Math.PI * 2);
+  drawCtx.clip();
   drawCtx.strokeStyle = tool.color;
   drawCtx.fillStyle = tool.color;
   drawCtx.lineWidth = tool.size;
@@ -278,8 +322,7 @@ function strokeTo(x0, y0, x1, y1) {
 }
 
 function updateToolUI() {
-  $$(".swatch").forEach((b) => b.classList.toggle("active", !tool.eraser && b.dataset.color === tool.color));
-  $("#eraser-btn").classList.toggle("active", tool.eraser);
+  $$(".swatch").forEach((b) => b.classList.toggle("active", b.dataset.color === tool.color));
   $$(".size-btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.size) === tool.size));
 }
 
@@ -563,12 +606,15 @@ function renderHostReveal(qi) {
 function renderHostLeaderboard() {
   const rows = rankedPlayers().map((p, i) => {
     const s = p.stats;
-    const thumb = s.best ? `<img class="lb-thumb" src="${s.best.image}" alt="">` : "";
+    const bestThumb = s.best ? `<img class="lb-thumb" src="${s.best.image}" alt="">` : "";
+    const worstThumb = s.worst ? `<img class="lb-thumb" src="${s.worst.image}" alt="">` : "";
     return `<div class="lb-row${i === 0 ? " top" : ""}"><span class="lb-rank">#${i + 1}</span><span class="lb-name">${esc(
       p.nickname || "Anon"
     )}</span><span class="lb-avg">${s.count ? s.avg.toFixed(1) + "%" : "N/A"}</span><span class="lb-best">${
       s.best ? s.best.score + "%" : "—"
-    } ${thumb}</span><span class="lb-worst">${s.worst ? s.worst.score + "%" : "—"}</span></div>`;
+    } ${bestThumb}</span><span class="lb-worst">${
+      s.worst ? s.worst.score + "%" : "—"
+    } ${worstThumb}</span></div>`;
   });
   $("#leaderboard-rows").innerHTML = rows.length ? rows.join("") : `<p class="empty-note">No players yet.</p>`;
 }
@@ -636,14 +682,9 @@ function bindEvents() {
   $$(".swatch").forEach((b) =>
     b.addEventListener("click", () => {
       tool.color = b.dataset.color;
-      tool.eraser = false;
       updateToolUI();
     })
   );
-  $("#eraser-btn").addEventListener("click", () => {
-    tool.eraser = true;
-    updateToolUI();
-  });
   $$(".size-btn").forEach((b) =>
     b.addEventListener("click", () => {
       tool.size = Number(b.dataset.size);
@@ -651,6 +692,7 @@ function bindEvents() {
     })
   );
   $("#clear-btn").addEventListener("click", clearDrawing);
+  $("#invert-btn").addEventListener("click", invertDrawing);
   $("#submit-btn").addEventListener("click", submitPupil);
   $("#edit-btn").addEventListener("click", () => {
     editing = true;
